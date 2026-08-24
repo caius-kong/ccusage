@@ -7143,16 +7143,6 @@
 			"context": 262144
 		}
 	},
-	"deepinfra/tencent/Hy3": {
-		"cost": {
-			"cache_read": 0.035,
-			"input": 0.14,
-			"output": 0.58
-		},
-		"limit": {
-			"context": 262144
-		}
-	},
 	"deepinfra/thinkingmachines/Inkling": {
 		"cost": {
 			"cache_read": 0.16,
@@ -7371,6 +7361,7 @@
 	},
 	"deepseek-ai/deepseek-v3.1-maas": {
 		"cost": {
+			"cache_read": 0.06,
 			"input": 0.6,
 			"output": 1.7
 		},
@@ -7944,7 +7935,7 @@
 			"output": 1
 		},
 		"limit": {
-			"context": 163840
+			"context": 131072
 		}
 	},
 	"deepseek/deepseek-v3.2": {
@@ -8854,7 +8845,7 @@
 			"output": 0.18
 		},
 		"limit": {
-			"context": 786432
+			"context": 1000000
 		}
 	},
 	"flexai/Muse-Glimmer-30B": {
@@ -13058,8 +13049,8 @@
 	},
 	"ionos/meta-llama/Llama-3.3-70B-Instruct": {
 		"cost": {
-			"input": 0.754325,
-			"output": 0.754325
+			"input": 0.759265,
+			"output": 0.759265
 		},
 		"limit": {
 			"context": 128000
@@ -13067,8 +13058,8 @@
 	},
 	"ionos/openai/gpt-oss-120b": {
 		"cost": {
-			"input": 0.174075,
-			"output": 0.754325
+			"input": 0.175215,
+			"output": 0.759265
 		},
 		"limit": {
 			"context": 131072
@@ -14490,8 +14481,8 @@
 	"meta/muse-glimmer-30b": {
 		"cost": {
 			"cache_read": 0.04,
-			"input": 0.35,
-			"output": 1.5
+			"input": 0.3,
+			"output": 1.1
 		},
 		"limit": {
 			"context": 131072
@@ -15893,6 +15884,15 @@
 			"context": 131072
 		}
 	},
+	"mistralai/ministral-8b": {
+		"cost": {
+			"input": 0.11,
+			"output": 0.11
+		},
+		"limit": {
+			"context": 128000
+		}
+	},
 	"mistralai/ministral-8b-2512": {
 		"cost": {
 			"cache_read": 0.015,
@@ -16335,6 +16335,7 @@
 	},
 	"moonshotai/kimi-k2-thinking-maas": {
 		"cost": {
+			"cache_read": 0.06,
 			"input": 0.6,
 			"output": 2.5
 		},
@@ -16864,15 +16865,6 @@
 			"context": 8192
 		}
 	},
-	"nvidia-nemotron-3-5-lightning-30b-a3b": {
-		"cost": {
-			"input": 0.1,
-			"output": 0.25
-		},
-		"limit": {
-			"context": 1000000
-		}
-	},
 	"nvidia-nemotron-3-nano-30b-a3b": {
 		"cost": {
 			"input": 0.06,
@@ -17098,11 +17090,13 @@
 	},
 	"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
 		"cost": {
-			"input": 0.05,
-			"output": 0.15
+			"cache_read": 0.5,
+			"cache_write": 0.5,
+			"input": 0.5,
+			"output": 0.5
 		},
 		"limit": {
-			"context": 262144
+			"context": 8192
 		}
 	},
 	"nvidia/Nemotron-120B-A12B": {
@@ -18972,6 +18966,7 @@
 	},
 	"openai/gpt-oss-20b-maas": {
 		"cost": {
+			"cache_read": 0.007,
 			"input": 0.07,
 			"output": 0.25
 		},
@@ -19952,9 +19947,8 @@
 	},
 	"qwen/deepseek-v4-flash-0731": {
 		"cost": {
-			"cache_read": 0.04,
-			"input": 0.2,
-			"output": 0.4
+			"input": 0.242,
+			"output": 0.726
 		},
 		"limit": {
 			"context": 1000000
@@ -19962,8 +19956,8 @@
 	},
 	"qwen/deepseek-v4-pro-0813": {
 		"cost": {
-			"input": 1.32,
-			"output": 3.96
+			"input": 0.726,
+			"output": 2.178
 		},
 		"limit": {
 			"context": 1000000
@@ -21862,8 +21856,8 @@
 	},
 	"scaleway/deepseek-v4-flash-0731": {
 		"cost": {
-			"input": 0.4642,
-			"output": 0.9284
+			"input": 0.46724,
+			"output": 0.93448
 		},
 		"limit": {
 			"context": 256000
@@ -21871,8 +21865,8 @@
 	},
 	"scaleway/gpt-oss-120b": {
 		"cost": {
-			"input": 0.174075,
-			"output": 0.6963
+			"input": 0.175215,
+			"output": 0.70086
 		},
 		"limit": {
 			"context": 128000
@@ -21880,8 +21874,8 @@
 	},
 	"scaleway/llama-3.3-70b-instruct": {
 		"cost": {
-			"input": 1.044449,
-			"output": 1.044449
+			"input": 1.05129,
+			"output": 1.05129
 		},
 		"limit": {
 			"context": 128000
@@ -22459,6 +22453,24 @@
 		},
 		"limit": {
 			"context": 131072
+		}
+	},
+	"tencent/hy-mt2-1.8b": {
+		"cost": {
+			"input": 0.044,
+			"output": 0.177
+		},
+		"limit": {
+			"context": 8192
+		}
+	},
+	"tencent/hy-mt2-30b-a3b": {
+		"cost": {
+			"input": 0.074,
+			"output": 0.295
+		},
+		"limit": {
+			"context": 8192
 		}
 	},
 	"tencent/hy3": {
@@ -25195,6 +25207,7 @@
 	},
 	"zai-org/glm-4.7-maas": {
 		"cost": {
+			"cache_read": 0.06,
 			"input": 0.6,
 			"output": 2.2
 		},
