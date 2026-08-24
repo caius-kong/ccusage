@@ -18,6 +18,9 @@ struct PiLine {
     r#type: Option<String>,
     #[serde(default, deserialize_with = "jsonl::non_empty_string")]
     timestamp: Option<String>,
+    #[serde(default, deserialize_with = "jsonl::non_empty_string")]
+    #[serde(rename = "parentSession")]
+    parent_session: Option<String>,
     message: Option<PiMessage>,
 }
 
@@ -63,6 +66,37 @@ struct PiUsage {
 struct PiCost {
     #[serde(default, deserialize_with = "jsonl::lenient_f64")]
     total: Option<f64>,
+}
+
+/// Fork metadata extracted from a pi session file header.
+///
+/// Pi writes a `{"type":"session",...}` head record; forked sessions carry a
+/// `parentSession` absolute path and their own `timestamp` (the fork point).
+/// Events in the fork file that predate that timestamp are a replay of the
+/// parent's history and must not be counted again.
+#[derive(Debug, Clone)]
+pub(super) struct PiSessionHeader {
+    /// Absolute path of the parent session file, when this file is a fork.
+    pub parent_session: Option<String>,
+    /// The file's own session timestamp (fork point for forked files).
+    pub timestamp: Option<String>,
+}
+
+/// Read the head `session` record of a pi session file.
+pub(super) fn read_session_header(path: &Path) -> Option<PiSessionHeader> {
+    use std::io::{BufRead, BufReader};
+    let file = fs::File::open(path).ok()?;
+    let mut reader = BufReader::new(file);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    if !line.contains(r#""type":"session""#) {
+        return None;
+    }
+    let record: PiLine = jsonl::records::<PiLine>(line.as_bytes(), None).next()?;
+    Some(PiSessionHeader {
+        parent_session: record.parent_session,
+        timestamp: record.timestamp,
+    })
 }
 
 pub fn read_session_file(
@@ -169,6 +203,18 @@ fn read_session_file_with_context(
     let content = fs::read(path)?;
     let project = context.project(path);
     let session_id = extract_session_id(path);
+    // Forked pi sessions copy the parent's history into the child file and
+    // record `parentSession` in the head `session` record. Events that predate
+    // the fork point (the child's own session timestamp) are a replay of the
+    // parent and were already counted in the parent file, so skip them here.
+    // The parent session itself is unaffected and keeps its original events.
+    let fork_excludes_before = read_session_header(path).and_then(|header| {
+        header.parent_session.as_ref()?;
+        header
+            .timestamp
+            .as_deref()
+            .and_then(crate::parse_ts_timestamp)
+    });
     // Usable pi lines carry token counts under a `usage` key nested in a
     // `message` object, so require both substrings before JSON parsing.
     let prefilter = LinePrefilter::all(&[br#""usage""#, br#""message""#]);
@@ -184,6 +230,9 @@ fn read_session_file_with_context(
         let Some(timestamp) = crate::parse_ts_timestamp(&timestamp_text) else {
             continue;
         };
+        if fork_excludes_before.is_some_and(|fork_point| timestamp < fork_point) {
+            continue;
+        }
         let Some(message) = record.message.as_ref() else {
             continue;
         };
@@ -412,6 +461,57 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].data.message.usage.output_tokens, 333);
         assert_eq!(entries[0].extra_total_tokens, 0);
+    }
+
+    #[test]
+    fn fork_file_skips_replayed_parent_history_before_fork_point() {
+        // A pi fork file records `parentSession` in the head `session` record and
+        // carries the parent's replayed history (events before the fork's own
+        // timestamp) plus real events after the fork point. Only the post-fork
+        // events should be counted; the replay was already counted in the parent.
+        let fixture = fs_fixture!({
+            "sessions/project-a/fork-1.jsonl": [
+                r#"{"type":"session","version":3,"id":"fork-1","timestamp":"2026-01-03T00:00:00.000Z","cwd":"/tmp/proj","parentSession":"sessions/project-a/root.jsonl"}"#,
+                // replayed parent history (before fork point) — must be skipped
+                r#"{"type":"message","timestamp":"2026-01-02T10:00:00.000Z","message":{"role":"assistant","model":"gpt-5","usage":{"input":1000,"output":500,"cacheRead":90000,"cacheWrite":0}}}"#,
+                r#"{"type":"message","timestamp":"2026-01-02T11:00:00.000Z","message":{"role":"assistant","model":"gpt-5","usage":{"input":2000,"output":600,"cacheRead":91000,"cacheWrite":0}}}"#,
+                // real fork work (after fork point) — must be kept
+                r#"{"type":"message","timestamp":"2026-01-03T01:00:00.000Z","message":{"role":"assistant","model":"gpt-5","usage":{"input":50,"output":10,"cacheRead":100,"cacheWrite":0}}}"#,
+            ].join("\n"),
+        });
+        let file = fixture.path("sessions/project-a/fork-1.jsonl");
+
+        let entries = read_session_file(&file, None, CostMode::Display, None).unwrap();
+
+        assert_eq!(
+            entries.len(),
+            1,
+            "replay history must be skipped, real fork work kept"
+        );
+        assert_eq!(entries[0].timestamp.as_millis(), 1_767_402_000_000);
+        assert_eq!(entries[0].data.message.usage.input_tokens, 50);
+        assert_eq!(entries[0].data.message.usage.output_tokens, 10);
+        assert_eq!(entries[0].data.message.usage.cache_read_input_tokens, 100);
+    }
+
+    #[test]
+    fn non_fork_file_keeps_all_events() {
+        // A regular session file has no `parentSession` head record, so nothing
+        // is skipped even when events span multiple days.
+        let fixture = fs_fixture!({
+            "sessions/project-a/regular.jsonl": [
+                r#"{"type":"session","version":3,"id":"reg-1","timestamp":"2026-01-03T00:00:00.000Z","cwd":"/tmp/proj"}"#,
+                r#"{"type":"message","timestamp":"2026-01-02T10:00:00.000Z","message":{"role":"assistant","model":"gpt-5","usage":{"input":1000,"output":500,"cacheRead":9000,"cacheWrite":0}}}"#,
+                r#"{"type":"message","timestamp":"2026-01-03T01:00:00.000Z","message":{"role":"assistant","model":"gpt-5","usage":{"input":50,"output":10,"cacheRead":100,"cacheWrite":0}}}"#,
+            ].join("\n"),
+        });
+        let file = fixture.path("sessions/project-a/regular.jsonl");
+
+        let entries = read_session_file(&file, None, CostMode::Display, None).unwrap();
+
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].data.message.usage.input_tokens, 1000);
+        assert_eq!(entries[1].data.message.usage.input_tokens, 50);
     }
 
     #[test]
